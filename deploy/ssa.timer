@@ -1,0 +1,10 @@
+[Unit]
+Description=Lance la collecte SSA chaque jour après 17:00 UTC
+
+[Timer]
+OnCalendar=*-*-* 17:43:00 UTC
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

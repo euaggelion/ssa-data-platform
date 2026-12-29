@@ -1,0 +1,3 @@
+# Fins de ligne Linux, même après un passage par Windows
+* text=auto eol=lf
+*.png binary

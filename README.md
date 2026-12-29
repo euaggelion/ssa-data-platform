@@ -39,11 +39,22 @@ Mise à jour : `git pull && sudo deploy/install.sh`, sans toucher aux identifian
 - Base et page dans `/var/lib/ssa`, 14 sauvegardes quotidiennes dans `/var/lib/ssa/backups`.
   Elles sont sur le même disque : les copier aussi ailleurs.
 
-Le script n'ouvre aucun port et ne publie rien. Pour consulter la page depuis son poste :
+`install.sh` n'ouvre aucun port et ne publie rien. Pour consulter la page depuis son poste :
 
     ssh UTILISATEUR@SERVEUR sudo cat /var/lib/ssa/index.html > situation.html
 
-Pour la mettre en ligne, ajouter un serveur web (Caddy ou nginx) avec HTTPS et mot de passe.
+### Mise en ligne, avec mot de passe
+
+    sudo deploy/install-web.sh ADRESSE       # par exemple situation.exemple.fr
+
+- L'adresse doit mener au serveur, et les ports 80 et 443 être ouverts. Le script demande le mot
+  de passe, installe [Caddy](https://caddyserver.com) et obtient le certificat HTTPS. L'identifiant est
+  `ssa`, sauf si un autre est donné après l'adresse.
+- Seule la page est servie, depuis `/var/lib/ssa-web`, où elle est recopiée après chaque collecte.
+  Caddy n'a pas accès à la base ni aux sauvegardes.
+- Relancer le script pour changer de mot de passe ou d'adresse. Il remplace `/etc/caddy/Caddyfile` ;
+  un fichier antérieur est gardé sous `Caddyfile.avant-ssa`.
+- Retirer la page du web : `sudo systemctl disable --now caddy`.
 
 ## Ce qui est collecté
 

@@ -1,0 +1,23 @@
+[Unit]
+Description=Collecte quotidienne SSA (Space-Track et DISCOS)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ssa
+Group=ssa
+WorkingDirectory=/opt/ssa-platform
+EnvironmentFile=/etc/ssa-platform.env
+Environment=SSA_DATA_DIR=/var/lib/ssa
+ExecStart=/opt/ssa-platform/venv/bin/python -m ssa daily
+# "-" : la sauvegarde ne masque jamais le résultat de la collecte
+ExecStopPost=-/opt/ssa-platform/venv/bin/python -m ssa backup
+TimeoutStartSec=3h
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=ssa
+StateDirectoryMode=0750

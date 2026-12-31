@@ -1,0 +1,32 @@
+services:
+  ssa: &ssa
+    build:
+      context: .
+      target: app
+    # Autre utilisateur que 1000 : SSA_UID=$(id -u) SSA_GID=$(id -g) docker compose ...
+    user: "${SSA_UID:-1000}:${SSA_GID:-1000}"
+    env_file:
+      - path: .env
+        required: false # inutile pour « report » et « backup »
+    environment:
+      SSA_DATA_DIR: /data
+    volumes:
+      - ./data:/data
+    # Mêmes protections que deploy/ssa.service
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+
+  # TLE chaque heure, en continu : docker compose up -d gp
+  gp:
+    <<: *ssa
+    command: [gp, --hourly]
+    init: true # arrêt immédiat avec « docker compose stop »
+    restart: unless-stopped
+
+  tests:
+    profiles: [tests]
+    build:
+      context: .
+      target: tests
+    network_mode: none

@@ -1,0 +1,6 @@
+# Seuls le code et les tests entrent dans l'image, jamais les identifiants ni les données
+*
+!requirements.txt
+!ssa
+!tests
+**/__pycache__

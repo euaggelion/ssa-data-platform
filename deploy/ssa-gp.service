@@ -1,0 +1,21 @@
+[Unit]
+Description=Collecte horaire des TLE (Space-Track gp)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ssa
+Group=ssa
+WorkingDirectory=/opt/ssa-platform
+EnvironmentFile=/etc/ssa-platform.env
+Environment=SSA_DATA_DIR=/var/lib/ssa
+ExecStart=/opt/ssa-platform/venv/bin/python -m ssa gp
+TimeoutStartSec=30min
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=ssa
+StateDirectoryMode=0750

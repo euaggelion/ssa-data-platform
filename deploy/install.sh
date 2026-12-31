@@ -23,7 +23,7 @@ if [ ! -f "$CONF" ]; then
   printf 'SPACETRACK_USER=\nSPACETRACK_PASSWORD=\nDISCOS_TOKEN=\n' > "$CONF"
 fi
 
-install -m 644 "$SRC/deploy/ssa.service" "$SRC/deploy/ssa.timer" /etc/systemd/system/
+install -m 644 "$SRC"/deploy/*.service "$SRC"/deploy/*.timer /etc/systemd/system/
 systemctl daemon-reload
-systemctl enable --now ssa.timer
+systemctl enable --now ssa.timer ssa-gp.timer
 echo "Installé. Renseigner $CONF, puis : sudo systemctl start ssa.service"

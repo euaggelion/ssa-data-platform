@@ -14,10 +14,16 @@ class Config:
     discos_token: str
     discos_max_requests: int  # plafond de requêtes DISCOS par exécution
     discos_refresh_days: int  # âge au-delà duquel une fiche DISCOS est relue
+    history_max_requests: int  # plafond de requêtes gp_history par exécution
+    history_satellites: list  # numéros NORAD à traiter en premier
 
     @property
     def db_path(self) -> Path:
         return self.data_dir / "ssa.sqlite"
+
+    @property
+    def tle_dir(self) -> Path:
+        return self.data_dir / "tle"
 
     @property
     def page_path(self) -> Path:
@@ -35,4 +41,6 @@ def load(data_dir=None) -> Config:
         discos_token=e("DISCOS_TOKEN", ""),
         discos_max_requests=int(e("DISCOS_MAX_REQUESTS", "400")),
         discos_refresh_days=int(e("DISCOS_REFRESH_DAYS", "90")),
+        history_max_requests=int(e("HISTORY_MAX_REQUESTS", "10")),
+        history_satellites=[int(n) for n in e("HISTORY_SATELLITES", "").replace(",", " ").split()],
     )

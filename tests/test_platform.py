@@ -4,7 +4,9 @@ import re
 import pytest
 
 from fake_sources import Fake
-from ssa import config, db, discos, report, spacetrack
+from ssa import config, db
+from ssa.collecte import discos, spacetrack
+from ssa.transformation import report
 
 
 @pytest.fixture

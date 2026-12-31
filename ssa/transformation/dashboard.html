@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard SSA</title>
+<meta name="claude:search" content="Dashboard SSA : objets catalogués, satellites actifs et objets inactifs en LEO, MEO, GTO et GEO, densité par altitude, inclinaison et altitude moyenne, derniers objets catalogués par pays, derniers lancements et futures rentrées. Space situational awareness dashboard.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#111112;--panel:#1a1a1b;--ink:#efefef;--dim:#a6a6a6;--line:#333335;--p:#338ced;--r:#e76624;--d:#00a888;--u:#8a8a8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Inter Tight",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:0 16px 56px}
+h1{font-size:clamp(32px,5vw,52px);font-weight:300;line-height:1.05;margin:0 0 8px;text-wrap:balance}
+h2{font-size:22px;font-weight:600;line-height:1.2;margin:0 0 4px}
+p{margin:0;color:var(--dim);max-width:70ch}
+header{padding:32px 0 12px}
+[role=tablist]{display:flex;gap:4px 24px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-top:16px}
+[role=tab]{background:none;border:0;border-bottom:3px solid transparent;color:var(--dim);font:inherit;padding:10px 0;margin-bottom:-1px;cursor:pointer}
+[role=tab]:hover{color:var(--ink)}[role=tab][aria-selected=true]{color:var(--ink);border-color:var(--ink)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid #84b9f3;outline-offset:2px}
+.top{display:grid;grid-template-columns:minmax(220px,1fr) 2fr;gap:24px 56px;align-items:start}
+.hero b{display:block;font-size:clamp(52px,8vw,84px);font-weight:300;line-height:1}
+.reg td,.reg th{font-size:15px}.reg td.n{font-size:24px;font-weight:300}
+.key button{background:none;border:0;color:var(--dim);font:inherit;padding:6px 0;cursor:pointer}.key button:hover{color:var(--ink)}
+.key button[aria-pressed=false]{text-decoration:line-through;opacity:.55}
+canvas{display:block;width:100%;height:440px;touch-action:pan-y}
+label{color:var(--dim);font-size:14px}
+select{background:var(--panel);color:var(--ink);border:1px solid #6a6a6e;border-radius:6px;font:inherit;padding:8px 10px;margin-left:8px;max-width:100%}
+.filter{margin:20px 0 4px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+section{padding:36px 0 0}
+.sim{background:#fbb315;color:#0b0b0b;font-weight:600;padding:10px 16px;text-align:center}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:20px;margin:24px 0 0}
+.kpi b{display:block;font-size:34px;font-weight:300;line-height:1.1}
+.kpi span{color:var(--dim);font-size:14px}
+.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--dim);margin:14px 0 6px}
+.key i,.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+svg{display:block;width:100%}
+svg text{fill:var(--dim);font-size:13px;font-family:inherit}
+.hit{fill:transparent;outline:none}.hit:hover,.hit:focus{fill:#ffffff14}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:0 40px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}
+th{font-weight:400;color:var(--dim);font-size:13px;text-align:left;vertical-align:bottom}
+th,td{padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.scroll{overflow-x:auto}
+.bar{display:flex;gap:2px;height:14px;margin-top:4px}.bar i{border-radius:2px;min-width:1px}
+.c{display:grid;grid-template-columns:130px 1fr 64px;gap:10px;align-items:center;margin-top:10px;font-size:15px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--dim);font-size:14px;padding:8px 0}
+.err{color:#fbb315}
+footer{margin-top:44px;border-top:1px solid var(--line);padding-top:20px;font-size:14px;color:var(--dim)}
+footer p{margin-top:10px;max-width:90ch}a{color:#84b9f3}
+#tip{position:fixed;pointer-events:none;background:#2a2a2c;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-size:14px;display:none;z-index:9;max-width:240px}
+@media(max-width:600px){.top{grid-template-columns:1fr}canvas{height:340px}.reg td.n{font-size:19px}table{font-size:13px}.kpi{grid-template-columns:1fr 1fr}.kpi b{font-size:28px}.c{grid-template-columns:96px 1fr 52px}}
+</style></head><body>
+<div id="sim"></div>
+<main>
+<header><h1>Dashboard SSA</h1><p id="sub"></p>
+<div role="tablist" aria-label="Rubriques">
+<button role="tab" id="t-metriques" aria-controls="metriques">Situation générale</button>
+<button role="tab" id="t-objets" aria-controls="objets">Derniers objets catalogués</button>
+<button role="tab" id="t-lancements" aria-controls="lancements">Lancements et rentrées</button>
+<button role="tab" id="t-geo" aria-controls="geo">GEO</button>
+<button role="tab" id="t-complements" aria-controls="complements">Compléments</button>
+</div></header>
+
+<div role="tabpanel" id="metriques" aria-labelledby="t-metriques">
+<section style="padding-top:20px"><div class="top">
+<div class="hero"><b id="cat"></b><span>objets catalogués</span><p id="catN"></p></div>
+<div class="scroll reg" id="states"></div></div>
+<p id="statesN" style="font-size:14px;margin-top:12px;max-width:100ch"></p></section>
+<section><h2>Densité d’objets selon l’altitude</h2>
+<p>Orbite basse, par tranche de 20 km : nombre moyen d’objets par milliard de km³.</p>
+<div class="key" id="key"></div><svg id="den" height="340" role="img" aria-label="Densité d’objets en orbite basse selon l’altitude"></svg>
+<details><summary>Voir les valeurs</summary><div class="scroll" id="denT"></div></details></section>
+<section><h2>Densité jusqu’à l’orbite géostationnaire</h2>
+<p>Tous les objets, par tranche de 200 km. Échelle logarithmique : chaque graduation vaut dix fois la précédente.</p>
+<svg id="far" height="260" role="img" aria-label="Densité d’objets de 0 à 40 000 km, échelle logarithmique" style="margin-top:14px"></svg></section>
+<section><h2>Inclinaison et demi-grand axe : toutes les orbites</h2>
+<p>Chaque point est un objet. L’axe horizontal donne le demi-grand axe moins le rayon équatorial de la Terre (6 378 km), soit l’altitude moyenne, en échelle logarithmique. Les boutons masquent ou affichent un groupe.</p>
+<div class="key pick"></div><canvas id="all" role="img" aria-label="Nuage de points : inclinaison selon l’altitude moyenne, toutes les orbites"></canvas></section>
+<section><h2>Inclinaison et demi-grand axe : orbite basse</h2>
+<p>Les mêmes objets entre 200 et 2 000 km, en échelle linéaire.</p>
+<div class="key pick"></div><canvas id="leo" role="img" aria-label="Nuage de points : inclinaison selon l’altitude moyenne, orbite basse"></canvas></section>
+</div>
+
+<div role="tabpanel" id="objets" aria-labelledby="t-objets" hidden>
+<section style="padding-top:20px"><h2>Derniers objets catalogués</h2>
+<p>Classés par numéro NORAD décroissant, c’est-à-dire dans l’ordre d’entrée au catalogue.</p>
+<div class="filter"><label>Pays ou organisation<select id="pays"></select></label><span id="objN" aria-live="polite" style="color:var(--dim);font-size:14px"></span></div>
+<div class="scroll" id="objT"></div></section></div>
+
+<div role="tabpanel" id="lancements" aria-labelledby="t-lancements" hidden>
+<section style="padding-top:20px"><h2>Derniers lancements</h2><p>Les 20 plus récents du catalogue. Un lancement n’apparaît qu’une fois ses objets catalogués.</p><div class="scroll" id="lauT"></div></section>
+<section><h2>Futures rentrées annoncées</h2><p>Messages TIP de Space-Track, pour les prochains jours. L’incertitude s’étend de part et d’autre de l’heure indiquée.</p><div class="scroll" id="tipT"></div></section>
+<section><h2>Rentrées estimées à 90 jours</h2><p id="disN"></p><div class="scroll" id="disT"></div><details id="disMore"><summary>Voir toute la liste</summary><div class="scroll" id="disAll"></div></details></section></div>
+
+<div role="tabpanel" id="geo" aria-labelledby="t-geo" hidden>
+<section style="padding-top:20px"><h2>Objets GEO selon leur longitude</h2><p id="geoN"></p>
+<div class="filter"><label>Pays ou organisation<select id="gpays"></select></label><span id="gN" aria-live="polite" style="color:var(--dim);font-size:14px"></span></div>
+<div class="key pick"></div><canvas id="gInc" role="img" aria-label="Inclinaison des objets GEO selon leur longitude"></canvas></section>
+<section><h2>Dérive en longitude</h2><p>Déplacement par jour, positif vers l’est. Un satellite maintenu à poste reste proche de zéro.</p>
+<div class="key pick"></div><canvas id="gDri" role="img" aria-label="Dérive des objets GEO selon leur longitude"></canvas></section>
+<section><h2>Liste des objets</h2><p>Mêmes filtres que les graphiques, d’ouest en est.</p>
+<details id="gList"><summary>Voir la liste</summary><div class="scroll" id="gT"></div></details></section></div>
+
+<div role="tabpanel" id="complements" aria-labelledby="t-complements" hidden>
+<div class="kpi" id="kpi"></div>
+<section><h2>Répartition par régime orbital</h2><p id="massNote"></p><div class="scroll" id="reg"></div></section>
+<section><h2>Conjonctions à venir les plus probables</h2><p id="conjN"></p><div class="scroll" id="conj"></div></section>
+<div class="two">
+<section><h2>Rentrées des 14 derniers jours</h2><p>Les plus récentes d’abord, douze au plus.</p><div class="scroll" id="dec"></div></section>
+<section><h2>Principaux pays et organisations</h2><p>Objets en orbite, selon l’attribution du catalogue.</p><div id="cty"></div></section>
+<section><h2>Nouveaux objets catalogués</h2><p>Apparus dans le catalogue depuis 7 jours.</p><div class="scroll" id="new"></div></section>
+<section><h2>Charges utiles lancées par an</h2><p id="lauN"></p><svg id="lau" height="240" role="img" aria-label="Charges utiles lancées par an"></svg></section>
+<section><h2>Évolution du nombre d’objets en orbite</h2><p id="trN"></p><svg id="tr" height="240" role="img" aria-label="Évolution quotidienne"></svg></section>
+</div></div>
+<footer><div class="scroll" id="src"></div>
+<p>Sources : <a href="https://www.space-track.org">Space-Track.org</a> (USSPACECOM) pour le catalogue, les orbites, les conjonctions et les rentrées ; <a href="https://discosweb.esoc.esa.int">DISCOSweb</a> (ESA Space Debris Office) pour le statut actif, les masses et les rentrées estimées.</p>
+<p>Seuls les objets catalogués sont comptés ; les petits débris non suivis n’y figurent pas. Cette page donne une vue d’ensemble et ne doit pas servir à décider d’une manœuvre.</p></footer>
+</main><div id="tip"></div>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent),$=i=>document.getElementById(i);
+const T=[['PAYLOAD','Charges utiles','--p'],['ROCKET BODY','Étages de fusée','--r'],['DEBRIS','Débris','--d'],['UNKNOWN','Non identifiés','--u']];
+const ONE={PAYLOAD:'Charge utile','ROCKET BODY':'Étage','DEBRIS':'Débris'};
+const C={US:'États-Unis',CIS:'Russie / ex-URSS',PRC:'Chine',UK:'Royaume-Uni',FR:'France',JPN:'Japon',IND:'Inde',ESA:'ESA',GLOB:'Globalstar',GER:'Allemagne',CA:'Canada',IT:'Italie',SKOR:'Corée du Sud',SES:'SES',EUME:'EUMETSAT',ITSO:'Intelsat',EUTE:'Eutelsat',ORB:'ORBCOMM',FIN:'Finlande',SPN:'Espagne',LUXE:'Luxembourg',ARGN:'Argentine',BRAZ:'Brésil',AUS:'Australie',ISRA:'Israël',TURK:'Turquie',TBD:'À déterminer','?':'Non attribué',CHBZ:'Chine / Brésil',TWN:'Taïwan',SEAL:'Sea Launch',UAE:'Émirats arabes unis',IRAN:'Iran',SING:'Singapour',POL:'Pologne',NOR:'Norvège',NZ:'Nouvelle-Zélande',GREC:'Grèce',INDO:'Indonésie',SWTZ:'Suisse',NETH:'Pays-Bas',O3B:'O3b Networks',IM:'Inmarsat',BEL:'Belgique',DEN:'Danemark',SWED:'Suède',THAI:'Thaïlande',SAUD:'Arabie saoudite',AB:'Arabsat',POR:'Portugal',LTU:'Lituanie',EGYP:'Égypte',RWA:'Rwanda',MEX:'Mexique',UKR:'Ukraine',SAFR:'Afrique du Sud',HUN:'Hongrie',BGR:'Bulgarie',PAKI:'Pakistan',ESRO:'ESRO',CZE:'Tchéquie',CZCH:'Tchécoslovaquie',MALA:'Malaisie',RP:'Philippines',NKOR:'Corée du Nord',NATO:'OTAN',KAZ:'Kazakhstan',CHLE:'Chili',AC:'AsiaSat',ALG:'Algérie',NIG:'Nigeria',VTNM:'Viêt Nam',ASRA:'Autriche',PER:'Pérou',MA:'Maroc',VENZ:'Venezuela',COL:'Colombie',AZER:'Azerbaïdjan',SVN:'Slovénie',SVK:'Slovaquie',ROM:'Roumanie',QAT:'Qatar',KWT:'Koweït',KEN:'Kenya',FRIT:'France / Italie',FGER:'France / Allemagne',EST:'Estonie',ECU:'Équateur',DJI:'Djibouti',BGD:'Bangladesh',BELA:'Biélorussie',AGO:'Angola',ZWE:'Zimbabwe',USBZ:'États-Unis / Brésil',URY:'Uruguay',UGA:'Ouganda',TUN:'Tunisie',SDN:'Soudan',PRY:'Paraguay',NPL:'Népal',MUS:'Maurice',MNG:'Mongolie',MMR:'Birmanie',MDA:'Moldavie',MCO:'Monaco',LKA:'Sri Lanka',LAOS:'Laos',JOR:'Jordanie',IRAQ:'Irak',HRV:'Croatie',GHA:'Ghana',CRI:'Costa Rica',BWA:'Botswana',BOL:'Bolivie',BHR:'Bahreïn'};
+const L={AFETR:'Cap Canaveral / Kennedy',AFWTR:'Vandenberg',FRGUI:'Kourou',JSC:'Jiuquan',PKMTR:'Plessetsk',RLLC:'Mahia (Rocket Lab)',SRI:'Sriharikota',TNSTA:'Tanegashima',TSC:'Taiyuan',TTMTR:'Baïkonour',VOSTO:'Vostotchny',WLPIS:'Wallops',WSC:'Wenchang',XSC:'Xichang',YSLA:'Mer Jaune',YAVNE:'Palmachim',NSC:'Naro',BOCA:'Boca Chica (Starbase)',KWAJL:'Kwajalein',SCSLA:'Mer de Chine méridionale'};
+const esc=s=>String(s??'–').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f=(n,d=0)=>n==null?'–':Number(n).toLocaleString('fr-FR',{maximumFractionDigits:d});
+const pd=s=>new Date(/Z$|[+-]\d\d:\d\d$/.test(s)?s:s.replace(' ','T')+(s.length>10?'Z':'T00:00Z'));
+const dt=s=>s?pd(s).toLocaleString('fr-FR',{timeZone:'UTC',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–';
+const dd=s=>s?pd(s).toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'short'}):'–';
+const cn=c=>C[c]||c;
+// colonnes : [titre, valeur(ligne) déjà échappée, numérique?]
+const table=(rows,cols,empty)=>rows.length?`<table><thead><tr>${cols.map(c=>`<th scope="col"${c[2]?' class="n"':''}>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>`<td${c[2]?' class="n"':''}>${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table>`:`<p style="margin-top:12px">${empty}</p>`;
+const pc=v=>{if(!v)return '–';const e=Math.floor(Math.log10(v));return `${f(v/10**e,1)} × 10<sup>${e}</sup>`};
+
+if(D.simulated)$('sim').innerHTML='<div class="sim">Données simulées pour les essais : aucun chiffre de cette page n’est réel.</div>';
+$('sub').textContent=`Situation au ${pd(D.generated).toLocaleString('fr-FR',{timeZone:'UTC',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'})} UTC.`;
+// groupes d'objets, dans l'ordre fixe de D.groups
+const G=D.groups.map((l,i)=>['g'+i,l,['--p','--r','--d'][i]]);
+$('cat').textContent=f(D.catalogued);
+$('catN').textContent=`${f(D.total)} encore en orbite, ${f(D.catalogued-D.total)} rentrés.`;
+$('states').innerHTML=table(D.states.slice(0,4),[['Orbite',r=>`<b>${esc(r.name)}</b>`],['Satellites actifs',r=>f(r.actifs),1],['Objets non actifs',r=>f(r.inactifs),1]],'');
+const oth=D.states.slice(4).map(r=>`${f(r.actifs+r.inactifs)} ${r.name==='Autres orbites'?'sur d’autres orbites':'sans orbite publiée'}`).join(' et ');
+$('statesN').innerHTML=`Non actifs : satellites hors service, étages de fusée et débris. Le statut vient de DISCOS ; ${f(D.unknown_status)} satellites dont il ne le précise pas sont comptés comme non actifs. Hors tableau : ${oth}. LEO : apogée sous 2 000 km ; MEO : entre 2 000 et 35 286 km ; GEO : entre 35 286 et 36 286 km ; GTO : périgée sous 2 000 km, apogée de 32 000 à 40 000 km, inclinaison de 55° au plus.`;
+const g=T.map(([k,l])=>[f(D.types[k]||0),l]);
+$('kpi').innerHTML=[...g.slice(0,3),[f(D.launched_30),'charges utiles lancées en 30 jours'],[f(D.reentered_30),'rentrées en 30 jours'],[D.mass?f(D.mass/1000)+' t':'–','masse connue en orbite']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+$('key').innerHTML=G.map(([,l,c])=>`<span><i style="background:var(${c})"></i>${l}</span>`).join('');
+$('massNote').textContent=D.with_mass?`La masse vient de DISCOS, qui la renseigne pour ${f(100*D.with_mass/D.total)} % des objets ; les totaux sont donc des minimums.`:'Masses DISCOS pas encore collectées.';
+const sum=o=>T.reduce((a,[k])=>a+(o[k]||0),0);
+const tc=T.map(([k,l])=>[l,r=>f(r[k]||0),1]);
+const gs=r=>G.reduce((a,[k])=>a+r[k],0);
+$('denT').innerHTML=table(D.density,[['Altitude',r=>`${f(r.alt)} à ${f(r.alt+20)} km`],...G.map(([k,l])=>[l,r=>f(r[k],2),1]),['Total',r=>f(gs(r),2),1]],'');
+$('reg').innerHTML=table(D.regimes,[['Régime',r=>esc(r.name)],...tc,['Total',r=>f(sum(r)),1],['Masse connue',r=>r.mass?f(r.mass/1000)+' t':'–',1]],'Aucune donnée.');
+$('conjN').textContent=`${f(D.conj_total)} conjonctions publiées avec une date à venir. Les douze plus probables, selon les messages publics de Space-Track.`;
+$('conj').innerHTML=table(D.conjunctions,[['Date (UTC)',r=>dt(r.tca)],['Objet 1',r=>esc(r.name1)],['Objet 2',r=>esc(r.name2)],['Distance min.',r=>f(r.range_m)+' m',1],['Probabilité',r=>pc(r.pc),1]],'Aucune conjonction à venir dans les données collectées.');
+const ty=t=>ONE[t]||'Non identifié';
+const dl=s=>s?pd(s).toLocaleDateString('fr-FR',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}):'–';
+const ob=D.catalogue,cc=Object.entries(D.country_counts).sort((a,b)=>cn(a[0]).localeCompare(cn(b[0]),'fr'));
+$('pays').innerHTML=`<option value="">Tous (${f(D.catalogued)})</option>`+cc.map(([c,n])=>`<option value="${esc(c)}">${esc(cn(c))} (${f(n)})</option>`).join('');
+const list=()=>{const c=$('pays').value,v=c?ob.filter(r=>r[4]===c).slice(0,50):ob.slice(0,200),n=c?D.country_counts[c]:D.catalogued;
+  $('objN').textContent=v.length<n?`Les ${f(v.length)} derniers sur ${f(n)}`:`${f(n)} objet${n>1?'s':''}`;
+  $('objT').innerHTML=table(v,[['NORAD',r=>r[0]],['Objet',r=>esc(r[1])],['Désignation',r=>esc(r[2])],['Type',r=>ty(r[3])],['Pays',r=>esc(cn(r[4]))],['Lancement',r=>dl(r[5])],['État',r=>r[6]?'Rentré le '+dl(r[6]):'En orbite']],'Aucun objet.')};
+$('pays').onchange=list;list();
+$('lauT').innerHTML=table(D.latest_launches,[['Date',r=>dl(r.day)],['Désignation',r=>esc(r.id)],['Objet principal',r=>esc(r.main)],['Pays',r=>r.countries.slice(0,3).map(c=>esc(cn(c))).join(', ')+(r.countries.length>3?` et ${r.countries.length-3} autres`:'')],['Site',r=>esc(L[r.site]||r.site)],['Charges utiles',r=>f(r.payloads),1],['Objets',r=>f(r.objects),1]],'Aucun lancement.');
+const dc=[['Date estimée',r=>dl(r.pred_decay)],['Objet',r=>esc(r.name)],['Type',r=>ty(r.type)],['Pays',r=>esc(cn(r.country))],['Périgée × apogée',r=>r.perigee==null?'–':`${f(r.perigee)} × ${f(r.apogee)} km`,1],['Masse',r=>r.mass?f(r.mass)+' kg':'–',1]],ds=D.reentry_discos;
+$('disN').textContent=`${f(ds.length)} objets selon les prévisions de DISCOS, hors messages TIP ci-dessus. Ce sont des estimations grossières : la date peut changer beaucoup.`;
+$('disT').innerHTML=table(ds.slice(0,20),dc,'Aucune rentrée estimée.');
+$('disMore').hidden=ds.length<=20;$('disMore').ontoggle=()=>{if($('disMore').open&&!$('disAll').innerHTML)$('disAll').innerHTML=table(ds.slice(20),dc,'')};
+$('tipT').innerHTML=table(D.reentry_forecast,[['Date (UTC)',r=>dt(r.decay_epoch)],['Incertitude',r=>'± '+(r.window_min>=120?f(r.window_min/60,1)+' h':f(r.window_min)+' min')],['Objet',r=>esc(r.name||r.norad)],['Type',r=>ty(r.type)],['Masse',r=>r.mass?f(r.mass)+' kg':'–',1]],'Aucune rentrée annoncée.');
+$('dec').innerHTML=table(D.reentered,[['Date',r=>dd(r.decay)],['Objet',r=>esc(r.name)],['Type',r=>ONE[r.type]||'Non identifié'],['Masse',r=>r.mass?f(r.mass)+' kg':'–',1]],'Aucune rentrée enregistrée.');
+$('new').innerHTML=table(D.new_objects,[['Vu le',r=>dd(r.first_seen)],['Objet',r=>esc(r.name)],['Type',r=>ONE[r.type]||'Non identifié'],['Pays',r=>esc(cn(r.country))]],'Aucun depuis la première collecte. La comparaison commence dès la deuxième.');
+const cm=Math.max(1,...D.countries.map(c=>c.total));
+$('cty').innerHTML=D.countries.map(c=>`<div class="c" title="${T.map(([k,l])=>l+' : '+f(c[k]||0)).join(', ')}"><span>${esc(cn(c.code))}</span><div class="bar" style="margin:0">${T.filter(([k])=>c[k]).map(([k,,v])=>`<i style="width:${100*c[k]/cm}%;background:var(${v})"></i>`).join('')}</div><span class="n">${f(c.total)}</span></div>`).join('');
+const S={satcat:'Catalogue (SATCAT)',gp:'Orbites (GP)',tip:'Rentrées (TIP)',cdm:'Conjonctions (CDM)',discos:'DISCOS',fragmentations:'Fragmentations (DISCOS)'};
+$('src').innerHTML=table(D.status,[['Source',r=>S[r.source]],['Dernière collecte réussie (UTC)',r=>r.at?dt(r.at):'jamais'],['Lignes',r=>f(r.rows),1],['État',r=>r.error?'<span class="err">⚠ Dernier essai en échec</span>':r.at?'✓ À jour':'–']],'');
+
+const tip=$('tip');
+const show=(e,h)=>{const b=e.target.getBoundingClientRect(),x=e.clientX||b.x+b.width/2,y=e.clientY||b.y+20;tip.innerHTML=h;tip.style.display='block';tip.style.left=Math.max(8,Math.min(x+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=Math.max(8,y-tip.offsetHeight-10)+'px'};
+const hide=()=>tip.style.display='none';
+const nice=m=>{const p=10**Math.floor(Math.log10(m||1)),s=[1,2,2.5,5,10].map(k=>k*p).find(s=>m/s<=5);return Math.max(1,s)};
+function cols(svg,rows,parts,label,every,tipf){
+  const W=svg.clientWidth,H=+svg.getAttribute('height'),L=54,B=26,top=10,h=H-B-top;
+  const tot=r=>parts.reduce((a,[k])=>a+(r[k]||0),0),mx=Math.max(1,...rows.map(tot)),st=nice(mx),Y=Math.ceil(mx/st)*st,bw=(W-L)/rows.length;
+  let o='';
+  for(let v=0;v<=Y+1e-6;v+=st){const y=top+h-h*v/Y;o+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-8}" y="${y+4}" text-anchor="end">${f(v)}</text>`}
+  rows.forEach((r,i)=>{const w=Math.min(24,Math.max(1,bw-2)),x=L+i*bw+(bw-w)/2;let y=top+h;
+    for(const [k,,c] of parts){const z=h*(r[k]||0)/Y;if(!z)continue;y-=z;o+=`<rect x="${x}" y="${y}" width="${w}" height="${Math.max(.5,z>4?z-2:z)}" fill="var(${c})"/>`}
+    if(i%every(W)==0)o+=`<text x="${x+w/2}" y="${H-6}" text-anchor="middle">${label(r)}</text>`;
+    o+=`<rect class="hit" tabindex="0" data-i="${i}" x="${L+i*bw}" y="${top}" width="${bw}" height="${h}" aria-label="${tipf(r).replace(/<[^>]+>/g,' ')}"/>`});
+  svg.innerHTML=o;
+  svg.querySelectorAll('.hit').forEach(e=>{const t=v=>show(v,tipf(rows[e.dataset.i]));e.onpointermove=t;e.onfocus=t;e.onpointerleave=e.onblur=hide});
+}
+function trend(svg,rows){
+  if(rows.length<2){svg.style.display='none';return}
+  const W=svg.clientWidth,H=240,L=64,h=H-40,v=rows.map(r=>r.value),a=Math.min(...v),b=Math.max(...v),pad=(b-a)*.15||5,lo=a-pad,hi=b+pad;
+  const t=rows.map(r=>+pd(r.day)),x=i=>L+(W-L-12)*(t[i]-t[0])/(t[t.length-1]-t[0]),y=n=>10+h-h*(n-lo)/(hi-lo);
+  let o='';for(const n of [a,(a+b)/2,b])if(n===a||b>a)o+=`<line x1="${L}" x2="${W}" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="${L-8}" y="${y(n)+4}" text-anchor="end">${f(n)}</text>`;
+  o+=`<polyline points="${rows.map((r,i)=>x(i)+','+y(r.value)).join(' ')}" fill="none" stroke="var(--p)" stroke-width="2" stroke-linejoin="round"/>`;
+  rows.forEach((r,i)=>o+=`<circle class="hit" tabindex="0" data-i="${i}" cx="${x(i)}" cy="${y(r.value)}" r="12"/>`);
+  o+=`<text x="${L}" y="${H-6}">${dd(rows[0].day)}</text><text x="${W}" y="${H-6}" text-anchor="end">${dd(rows[rows.length-1].day)}</text>`;
+  svg.innerHTML=o;
+  svg.querySelectorAll('.hit').forEach(e=>{const r=rows[e.dataset.i],s=v=>show(v,`${dd(r.day)}<br>${f(r.value)} objets`);e.onpointermove=s;e.onfocus=s;e.onpointerleave=e.onblur=hide});
+}
+const LY=D.launches.map(r=>({y:r.y,n:r.n})),cur=D.generated.slice(0,4);
+$('lauN').textContent=`${cur} est partielle.`;
+$('trN').textContent=D.trend.length<2?'La courbe apparaîtra dès la deuxième journée de collecte.':'Un relevé par jour. L’échelle ne part pas de zéro.';
+// densité totale, axe vertical logarithmique
+function logline(svg,rows){
+  const W=svg.clientWidth,H=260,L=64,h=H-40,v=rows.map(gs),pos=v.filter(x=>x>0);
+  if(!pos.length){svg.innerHTML='';return}
+  const lo=Math.floor(Math.log10(Math.min(...pos))),hi=Math.max(lo+1,Math.ceil(Math.log10(Math.max(...pos)))),end=rows[rows.length-1].alt+200;
+  const x=a=>L+(W-L-16)*a/end,y=n=>10+h*(hi-Math.log10(n))/(hi-lo);let o='',d='',pen=0;
+  for(let e=lo;e<=hi;e++)o+=`<line x1="${L}" x2="${W}" y1="${y(10**e)}" y2="${y(10**e)}" stroke="var(--line)"/><text x="${L-8}" y="${y(10**e)+4}" text-anchor="end">${(10**e).toLocaleString('fr-FR',{maximumFractionDigits:6})}</text>`;
+  for(let a=0;a<=end;a+=W<600?20000:5000)o+=`<text x="${x(a)}" y="${H-6}" text-anchor="${a===end?'end':'middle'}">${f(a)}${a?'':' km'}</text>`;
+  rows.forEach((r,i)=>{if(v[i]>0){d+=(pen?'L':'M')+x(r.alt+100).toFixed(1)+' '+y(v[i]).toFixed(1);pen=1}else pen=0});
+  svg.innerHTML=o+`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/><line id="cur" y1="10" y2="${10+h}" stroke="var(--dim)" visibility="hidden"/><rect class="hit" style="fill:transparent" x="${L}" y="0" width="${W-L}" height="${H}"/>`;
+  const c=svg.querySelector('#cur'),z=svg.querySelector('.hit');
+  z.onpointermove=e=>{const i=Math.max(0,Math.min(rows.length-1,Math.floor((e.clientX-svg.getBoundingClientRect().left-L)/(W-L-16)*rows.length))),q=x(rows[i].alt+100);c.setAttribute('x1',q);c.setAttribute('x2',q);c.setAttribute('visibility','visible');show(e,`${f(rows[i].alt)} à ${f(rows[i].alt+200)} km<br>${v[i].toLocaleString('fr-FR',{maximumSignificantDigits:3})} objets par milliard de km³`)};
+  z.onpointerleave=()=>{c.setAttribute('visibility','hidden');hide()};
+}
+// nuage de points : canvas, car il y a des dizaines de milliers d'objets
+const P=D.points,on=[true,true,true],css=getComputedStyle(document.documentElement),ink=c=>css.getPropertyValue(c).trim();
+const rank=[...P.g.keys()].sort((a,b)=>P.g[b]-P.g[a]); // actifs dessinés en dernier, donc visibles
+// o : g, xs, ys, order (tableaux), keep(i), x et y [min, max, log?], xt et yt graduations, fx et fy formats, xl et yl titres, marks, size, tip(i)
+function scatter(cv,o){
+  const W=cv.clientWidth,H=cv.clientHeight,k=devicePixelRatio||1,Lm=48,Bm=44,Tm=24,w=W-Lm-12,h=H-Bm-Tm,c=cv.getContext('2d');
+  cv.width=W*k;cv.height=H*k;c.scale(k,k);c.font='13px "Inter Tight",system-ui,sans-serif';
+  const [lo,hi,log]=o.x,[yl,yh]=o.y,t=log?Math.log10:x=>x,x=a=>Lm+w*(t(a)-t(lo))/(t(hi)-t(lo)),y=v=>Tm+h*(yh-v)/(yh-yl);
+  c.strokeStyle=ink('--line');c.fillStyle=ink('--dim');c.lineWidth=1;
+  const line=(a,b,d,e)=>{c.beginPath();c.moveTo(a,b);c.lineTo(d,e);c.stroke()};
+  c.textAlign='right';for(const v of o.yt){line(Lm,y(v),W-12,y(v));c.fillText(o.fy(v),Lm-8,y(v)+4)}
+  c.textAlign='center';let last=-99;for(const a of o.xt){const s=o.fx(a),m=c.measureText(s).width/2,q=Math.min(x(a),W-m);if(q-m>last+10){c.fillText(s,q,H-Bm+18);last=q+m}}
+  c.fillText(o.xl,Lm+w/2,H-6);c.textAlign='left';c.fillText(o.yl,4,13);
+  c.textAlign='center';for(const [a,l] of o.marks||[]){c.strokeStyle='#5a5a5e';line(x(a),Tm,x(a),Tm+h);c.fillText(l,x(a),13)}
+  const s=o.size,grid=new Map();c.globalAlpha=.6;if(s>3)c.globalAlpha=.8;
+  for(const i of o.order){const g=o.g[i],a=o.xs[i];if(!on[g]||a<lo||a>hi||o.keep&&!o.keep(i))continue;const px=x(a),py=y(o.ys[i]);c.fillStyle=ink(G[g][2]);
+    if(s>3){c.beginPath();c.arc(px,py,s/2,0,7);c.fill()}else c.fillRect(px-s/2,py-s/2,s,s);
+    const q=(px>>3)+','+(py>>3);grid.has(q)?grid.get(q).push(i):grid.set(q,[i])}
+  c.globalAlpha=1;
+  cv.onpointermove=e=>{const b=cv.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top;let best=-1,bd=100;
+    for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)for(const i of grid.get(((mx>>3)+u)+','+((my>>3)+v))||[]){const d=(x(o.xs[i])-mx)**2+(y(o.ys[i])-my)**2;if(d<bd){bd=d;best=i}}
+    best<0?hide():show(e,o.tip(best))};
+  cv.onpointerleave=hide;
+}
+const deg=v=>v+'°';
+const clouds=()=>{const o={g:P.g,xs:P.alt,ys:P.inc,order:rank,y:[0,150],yt:[0,30,60,90,120,150],fx:v=>f(v),fy:deg,xl:'Demi-grand axe − rayon équatorial (km)',yl:'Inclinaison',
+    tip:i=>`<b>${esc(P.name[i])}</b> (${P.id[i]})<br>${G[P.g[i]][1]}<br>${f(P.alt[i])} km, ${f(P.inc[i],2)}°`};
+  scatter($('all'),{...o,x:[100,600000,true],xt:[200,500,1000,2000,5000,10000,20000,50000,100000,500000],marks:[[2000,'2 000 km'],[35786,'GEO']],size:1.6});
+  scatter($('leo'),{...o,x:[200,2000],xt:[200,400,600,800,1000,1200,1400,1600,1800,2000],size:1.8})};
+// onglet GEO : lignes [norad, nom, pays, groupe, longitude, inclinaison, dérive, époque du TLE]
+const Q=D.geo,lon=(v,d=0)=>v===0||Math.abs(v)===180?f(Math.abs(v))+'°':`${f(Math.abs(v),d)}° ${v<0?'O':'E'}`,sg=v=>(v>0?'+':v<0?'−':'')+f(Math.abs(v),3)+'°/j';
+const qc={};for(const r of Q)qc[r[2]]=(qc[r[2]]||0)+1;
+$('gpays').innerHTML=`<option value="">Tous (${f(Q.length)})</option>`+Object.entries(qc).sort((a,b)=>cn(a[0]).localeCompare(cn(b[0]),'fr')).map(([c,n])=>`<option value="${esc(c)}">${esc(cn(c))} (${f(n)})</option>`).join('');
+$('geoN').textContent=Q.length?`Longitude moyenne calculée au ${dt(D.geo_at)} UTC à partir du dernier TLE de chaque objet.${D.geo_missing?` ${f(D.geo_missing)} objets GEO sans TLE de moins de 30 jours ne sont pas placés.`:''}`:'Aucune position : les TLE ne sont pas encore collectés.';
+const geoDraw=()=>{const p=$('gpays').value,keep=i=>!p||Q[i][2]===p,v=Q.filter((r,i)=>keep(i)&&on[r[3]]),step=(m,l)=>l.find(s=>m/s<=6)||l[l.length-1];
+  $('gN').textContent=`${f(v.length)} objet${v.length>1?'s':''} affiché${v.length>1?'s':''}`;
+  if($('gList').open)$('gT').innerHTML=table(v,[['NORAD',r=>r[0]],['Objet',r=>esc(r[1])],['Pays',r=>esc(cn(r[2]))],['Groupe',r=>['Actif','Inactif ou étage','Débris ou non identifié'][r[3]]],['Longitude',r=>lon(r[4],2),1],['Inclinaison',r=>f(r[5],2)+'°',1],['Dérive',r=>sg(r[6]),1],['TLE du (UTC)',r=>dt(r[7]),1]],'Aucun objet.');
+  // axes fixes quel que soit le filtre, pour comparer les pays
+  const mi=Math.max(1,...Q.map(r=>r[5])),si=step(mi,[1,2,5,10,20,30]),yi=Math.ceil(mi/si)*si,md=Math.max(.5,...Q.map(r=>Math.abs(r[6]))),sd=step(2*md,[.2,.5,1,2,5]),yd=Math.ceil(md/sd)*sd;
+  const seq=(a,b,s)=>Array.from({length:Math.round((b-a)/s)+1},(_,i)=>+(a+i*s).toFixed(6)),ord=[...Q.keys()].sort((a,b)=>Q[b][3]-Q[a][3]);
+  const o={g:Q.map(r=>r[3]),xs:Q.map(r=>r[4]),order:ord,keep,x:[-180,180],xt:seq(-180,180,$('gInc').clientWidth<600?60:30),fx:v=>lon(v),xl:'Longitude',size:5,
+    tip:i=>{const r=Q[i];return `<b>${esc(r[1])}</b> (${r[0]})<br>${esc(cn(r[2]))}, ${G[r[3]][1].toLowerCase()}<br>Longitude : ${lon(r[4],2)}<br>Inclinaison : ${f(r[5],2)}°<br>Dérive : ${sg(r[6])}`}};
+  scatter($('gInc'),{...o,ys:Q.map(r=>r[5]),y:[0,yi],yt:seq(0,yi,si),fy:deg,yl:'Inclinaison'});
+  scatter($('gDri'),{...o,ys:Q.map(r=>r[6]),y:[-yd,yd],yt:seq(-yd,yd,sd),fy:v=>f(v,1)+'°',yl:'Dérive par jour'})};
+$('gpays').onchange=geoDraw;$('gList').ontoggle=geoDraw;
+document.querySelectorAll('.pick').forEach(b=>{b.innerHTML=G.map(([,l,c],i)=>`<button type="button" data-g="${i}" aria-pressed="true"><i style="background:var(${c})"></i>${l}</button>`).join('');
+  b.onclick=e=>{const t=e.target.closest('button');if(!t)return;const g=+t.dataset.g;on[g]=!on[g];document.querySelectorAll(`.pick [data-g="${g}"]`).forEach(z=>z.setAttribute('aria-pressed',on[g]));draw()}});
+const DRAW={metriques(){
+  cols($('den'),D.density,G,r=>f(r.alt),W=>W<600?20:10,r=>`${f(r.alt)} à ${f(r.alt+20)} km<br>${G.map(([k,l])=>`${l} : ${f(r[k],1)}`).join('<br>')}<br>Total : ${f(gs(r),1)}`);
+  logline($('far'),D.density_far);clouds()},
+ geo:geoDraw,
+ complements(){cols($('lau'),LY,[['n','','--p']],r=>r.y,W=>W<500?20:10,r=>`${esc(r.y)}<br>${f(r.n)} charges utiles`);trend($('tr'),D.trend)}};
+const tabs=[...document.querySelectorAll('[role=tab]')];let now='';
+const draw=()=>DRAW[now]?.();
+const open=(id,focus)=>{if(!tabs.some(t=>t.id==='t-'+id))id='metriques';now=id;hide();
+  tabs.forEach(t=>{const s=t.id==='t-'+id;t.setAttribute('aria-selected',s);t.tabIndex=s?0:-1;$(t.id.slice(2)).hidden=!s;if(s&&focus)t.focus()});draw()};
+const go=(id,k)=>{history.replaceState(null,'','#'+id);open(id,k)};
+tabs.forEach((t,i)=>{t.onclick=()=>go(t.id.slice(2));t.onkeydown=e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(d)go(tabs[(i+d+tabs.length)%tabs.length].id.slice(2),1)}});
+onhashchange=()=>open(location.hash.slice(1));
+let w=innerWidth;new ResizeObserver(()=>{if(innerWidth!==w){w=innerWidth;draw()}}).observe(document.body);
+open(location.hash.slice(1));document.fonts?.ready.then(draw);
+}
+</script></body></html>
